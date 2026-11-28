@@ -33,6 +33,7 @@ describe("TrackerPolestarNav", function()
                 return navTarget
             end),
             GetTarget = function() return navTarget end,
+            ClearTarget = spy.new(function() navTarget = nil end),
             ReleaseTarget = spy.new(function() navTarget = nil end),
         }
         _G.Polestar = {Nav = nav, Hidden = function() return false end}
@@ -85,7 +86,7 @@ describe("TrackerPolestarNav", function()
 
             assert.is_false(TrackerPolestarNav.NavigateQuest(1))
 
-            assert.spy(nav.ReleaseTarget).was.called(1)
+            assert.spy(nav.ClearTarget).was.called(1)
             assert.is_nil(TrackerPolestarNav.GetCurrent())
         end)
 
@@ -158,13 +159,23 @@ describe("TrackerPolestarNav", function()
     end)
 
     describe("Clear", function()
-        it("releases the target Questie set", function()
+        it("clears the target Questie set", function()
             TrackerPolestarNav.NavigateQuest(1)
 
             TrackerPolestarNav.Clear()
 
-            assert.spy(nav.ReleaseTarget).was.called(1)
+            assert.spy(nav.ClearTarget).was.called(1)
             assert.is_nil(navTarget)
+        end)
+
+        -- Unfocusing must end the arrow (fork ADR D13): a Polestar guide left open in the background must not take it
+        -- over, which is what ReleaseTarget would do.
+        it("does not hand the arrow back to a Polestar guide", function()
+            TrackerPolestarNav.NavigateQuest(1)
+
+            TrackerPolestarNav.Clear()
+
+            assert.spy(nav.ReleaseTarget).was.not_called()
         end)
 
         -- The player may have pointed Polestar elsewhere since, or a Polestar guide may have taken over.
@@ -175,19 +186,18 @@ describe("TrackerPolestarNav", function()
 
             TrackerPolestarNav.Clear()
 
-            assert.spy(nav.ReleaseTarget).was.not_called()
+            assert.spy(nav.ClearTarget).was.not_called()
             assert.are.equal(theirs, navTarget)
             assert.is_nil(TrackerPolestarNav.GetCurrent())
         end)
 
-        it("uses ClearTarget when Polestar has no ReleaseTarget", function()
-            nav.ReleaseTarget = nil
-            nav.ClearTarget = spy.new(function() navTarget = nil end)
+        it("uses ReleaseTarget when Polestar has no ClearTarget", function()
+            nav.ClearTarget = nil
             TrackerPolestarNav.NavigateQuest(1)
 
             TrackerPolestarNav.Clear()
 
-            assert.spy(nav.ClearTarget).was.called(1)
+            assert.spy(nav.ReleaseTarget).was.called(1)
         end)
     end)
 end)
