@@ -111,7 +111,9 @@ function QuestieOptionsDefaults:Load()
             trackerFadeMinMaxButtons = false,
             trackerFadeQuestItemButtons = false,
             trackerFadeQuestFocusButtons = false,
-            trackerFollowSuperTracking = false,
+            -- Fork: on, so picking a quest in the game's quest log focuses it and Polestar navigates it (docs/fork-adr/0001).
+            trackerFollowSuperTracking = true,
+            trackerPolestarNavigation = true,
             trackerDisableHoverFade = false,
             trackerBackdropEnabled = false,
             currentBackdropEnabled = false,
@@ -130,7 +132,9 @@ function QuestieOptionsDefaults:Load()
             trackerQuestSort = "level",
             trackerQuestSortReversed = false,
             trackerbindSetTomTom = "ctrlleft",
-            trackerbindOpenQuestLog = "left",
+            -- Fork: Left Click focuses the quest (and navigates it); the Quest Log moves to Alt + Left Click.
+            trackerbindFocusQuest = "left",
+            trackerbindOpenQuestLog = "altleft",
             trackerbindUntrack = "disabled",
             trackerbindShareQuest = "shiftleft",
             trackerSetpoint = "TOPLEFT",
