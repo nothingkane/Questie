@@ -1,6 +1,7 @@
 # QST-ADR-001 Questie 點任務就用 Polestar 導航：Questie 決定去哪、Polestar 負責帶路
 
-> 狀態：已拍板、已實作（2026-11-28 學長「直接做xD」）；程式寫好、靜態檢查與單元測試見驗收段，**實機還沒測**
+> 狀態：已拍板、已實作（2026-11-28 學長「直接做xD」）。基底是正式版 12.15.0；本機 luacheck 0 警告、busted 4071 通過 0 失敗（1 個待定要 QuestieDB 原始碼才能跑，跟本功能無關）；已裝進家機遊戲。**實機還沒測**，驗收 1～6、8 等學長進遊戲
+> 本機測試環境：Lua 5.1.5 與 luacheck 在 `C:\Users\CavilLevin\tools\lua51`，busted 用 `bash C:/Users/CavilLevin/tools/lua51/busted.sh -p ".test.lua" .`（C 模組用 pip 的 ziglang 編譯，2026-11-28 建）
 > 日期：2026-11-28
 > 起因：學長 2026-11-28 10:04「妳把這個專案 fork 下來，然後寫ADR 怎麼把剛剛 polestar 的蹤跡、任務箭頭導引加到 Questie 裡面，然後點截圖或是任務書裡面的任務時，就顯示導引」。截圖是 Questie 的任務追蹤列，以及永恆的世界地圖任務日誌。
 > 位置：fork `nothingkane/Questie`，分支 `polestar-nav`。ADR 放在 `docs/fork-adr/`，不放上游的 `docs/adr/`，免得之後合併上游時編號撞號（上游已經用到 0003）。
@@ -49,7 +50,7 @@ Questie 這邊正好反過來：任務在哪裡、哪個目標最近，它都知
 | D9 | ~~**分支策略**：上游有新版時，把上游合進 `master`，再把 `master` 合進 `polestar-nav`~~ **撤回，改為 D12** | 學長 2026-11-28 回 Q3：「我知道，所以之後就用 rebase 處理」 | — |
 | D10 | **追蹤列任務標題左鍵＝焦點＋導航**（新快捷鍵設定 `trackerbindFocusQuest`，預設左鍵），原本左鍵的「開任務日誌」預設改成 Alt＋左鍵；標題左鍵與焦點按鈕共用同一段切換邏輯 `QuestFocusButton.Toggle`，點已關注的任務會取消關注 | 學長 2026-11-28 回 Q1～Q3：「直接做xD」，Q1 照建議。共用切換邏輯是為了讓點標題跟點按鈕的結果永遠一樣，包括 Questie 資料庫沒有的任務改用遊戲追蹤那一條 | 0.85 |
 | D11 | **任務日誌入口：把 `trackerFollowSuperTracking` 預設打開**，不掛 `C_QuestLog.SetSelectedQuest`。在日誌點任務 → 遊戲換超級追蹤 → Questie 跟著設焦點 → D3 開始導航 | 學長出門前要我「需要測試的妳先依照查到的資料處理」。查到的依據有兩個：Questie 自己的註解寫這個選項就是「跟隨在暴雪地圖或任務日誌上做的超級追蹤變更」（`TrackerSuperTrack.lua:28`）；當天巨集截圖裡，在日誌選了 692 之後超級追蹤也是 692。兩者都還不是「點了會換」的直接證明，所以列進驗收第 6 條；不成立時再改掛事後通知 | 0.7 |
-| D12 | **分支策略改用 rebase**：fork 的 `master` 保持跟上游一模一樣；上游有新版時，`master` 快轉到上游，再把 `polestar-nav` rebase 到新的 `master` 上，推送時用 `--force-with-lease` | 學長 2026-11-28 回 Q3。rebase 讓這個功能永遠是疊在上游最新版上的幾個 commit，看 `git log master..polestar-nav` 就知道我們改了什麼 | 0.85 |
+| D12 | **分支策略改用 rebase，而且疊在上游最新的正式版標籤上**：上游發新版時，`git fetch upstream --tags`，再 `git rebase --onto <新標籤> <舊標籤> polestar-nav`，推送時用 `--force-with-lease`。fork 的 `master` 只拿來跟上游同步，不拿來疊功能 | 學長 2026-11-28 回 Q3：「之後就用 rebase 處理」。疊在標籤而不是 `master`，是實作當天撞到的：上游 `master` 比正式版 12.15.0 多 26 個 commit，Forever 的 TOC 要求 QuestieDB 第 5 版合約，但正式發布的 QuestieDB 1.1.5／1.1.6 只有第 4 版（`Questie_Forever.toc` 的 `X-QuestieDB-Contract`，本機 `QuestieDB` 的 `X-Contract-Version: 4`）。疊在 `master` 上的版本裝進遊戲會載不起來。目前基底：`bundle/v12.15.0+v1.1.6` | 0.85 |
 
 ## 待確認
 
