@@ -82,8 +82,9 @@ function TrackerPolestarNav.Clear()
     end
     local nav = _GetNav()
     if nav and _IsStillOurs(nav) then
-        -- ReleaseTarget hands the arrow back to a running Polestar guide; ClearTarget is the older call.
-        local release = nav.ReleaseTarget or nav.ClearTarget
+        -- ClearTarget, so unfocusing ends the arrow: it also dismisses a Polestar guide's waypoint until the guide
+        -- moves on (fork ADR D13). ReleaseTarget would hand the arrow back to that guide, and is only the fallback.
+        local release = nav.ClearTarget or nav.ReleaseTarget
         if release then
             pcall(release)
         end
