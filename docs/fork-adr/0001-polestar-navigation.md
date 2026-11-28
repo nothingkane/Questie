@@ -1,6 +1,6 @@
 # QST-ADR-001 Questie 點任務就用 Polestar 導航：Questie 決定去哪、Polestar 負責帶路
 
-> 狀態：提案（等學長回待確認 Q1～Q3 再動工）
+> 狀態：已拍板、已實作（2026-11-28 學長「直接做xD」）；程式寫好、靜態檢查與單元測試見驗收段，**實機還沒測**
 > 日期：2026-11-28
 > 起因：學長 2026-11-28 10:04「妳把這個專案 fork 下來，然後寫ADR 怎麼把剛剛 polestar 的蹤跡、任務箭頭導引加到 Questie 裡面，然後點截圖或是任務書裡面的任務時，就顯示導引」。截圖是 Questie 的任務追蹤列，以及永恆的世界地圖任務日誌。
 > 位置：fork `nothingkane/Questie`，分支 `polestar-nav`。ADR 放在 `docs/fork-adr/`，不放上游的 `docs/adr/`，免得之後合併上游時編號撞號（上游已經用到 0003）。
@@ -46,15 +46,18 @@ Questie 這邊正好反過來：任務在哪裡、哪個目標最近，它都知
 | D6 | **Polestar 不在、被隱藏、或 API 改了的時候要講話**：每次呼叫前檢查 `Polestar.Nav.SetTarget` 存在，用 `pcall` 包起來；失敗時在聊天框印一次原因（沒裝、函式不見了），裝了 TomTom 就退回 TomTom。偵測到 Polestar 是隱藏狀態時也印一次提醒：「蹤跡要 Polestar 開著才看得到，可以只關指南視窗」 | `Nav.SetTarget` 不是公開 API（見事實表），Polestar 改版時可能改名或改參數。早上學長就遇過「按了沒反應」，原因是 Polestar 被隱藏，這種狀況要讓他一眼看懂，不能再安靜失敗 | 0.85 |
 | D7 | **座標直接用 Questie 的**：區域 ID 用 `ZoneDB:GetUiMapIdByAreaId` 換成 uiMapID，`x`、`y` 照原本 0～100 的值，`f` 不給（目前的地圖框架），`label` 用目標名稱或 NPC 名稱 | 推論：Questie 地圖上的圖示就是用同一組座標畫在遊戲目前的地圖上，Polestar 把 `f` 不給的座標也當成目前的地圖框架，所以兩邊應該對得上。這一點還沒實機確認，列進驗收第 3 條 | 0.75 |
 | D8 | **程式落點**：新增 `Modules/Tracker/TrackerPolestarNav.lua`（橋接本體）與同目錄的 `.test.lua`；改 `TrackerUtils.lua` 的 `FocusQuest`／`UnFocus` 各加一行、`QuestieQuest.lua` 的 `UpdateQuest` 加一行、`Questie_Forever.toc` 加檔、Questie 選項加一個開關「焦點任務用 Polestar 導航」，預設開 | 照 Questie 自己的慣例：一個模組一個檔、測試放旁邊、用 `QuestieLoader` 匯入（`AGENTS.md`「Code Style」）。改動集中在少數幾行，之後合併上游時衝突最少 | 0.8 |
-| D9 | **分支策略**：fork 的 `master` 保持跟上游一模一樣，這個功能一直放在 `polestar-nav` 分支；上游有新版時，把上游合進 `master`，再把 `master` 合進 `polestar-nav` | Questie 11 月平均 1.3 天發一版（11/2～11/25 共 19 版），功能跟上游混在 `master` 會很難看出哪些是我們改的 | 0.85 |
+| D9 | ~~**分支策略**：上游有新版時，把上游合進 `master`，再把 `master` 合進 `polestar-nav`~~ **撤回，改為 D12** | 學長 2026-11-28 回 Q3：「我知道，所以之後就用 rebase 處理」 | — |
+| D10 | **追蹤列任務標題左鍵＝焦點＋導航**（新快捷鍵設定 `trackerbindFocusQuest`，預設左鍵），原本左鍵的「開任務日誌」預設改成 Alt＋左鍵；標題左鍵與焦點按鈕共用同一段切換邏輯 `QuestFocusButton.Toggle`，點已關注的任務會取消關注 | 學長 2026-11-28 回 Q1～Q3：「直接做xD」，Q1 照建議。共用切換邏輯是為了讓點標題跟點按鈕的結果永遠一樣，包括 Questie 資料庫沒有的任務改用遊戲追蹤那一條 | 0.85 |
+| D11 | **任務日誌入口：把 `trackerFollowSuperTracking` 預設打開**，不掛 `C_QuestLog.SetSelectedQuest`。在日誌點任務 → 遊戲換超級追蹤 → Questie 跟著設焦點 → D3 開始導航 | 學長出門前要我「需要測試的妳先依照查到的資料處理」。查到的依據有兩個：Questie 自己的註解寫這個選項就是「跟隨在暴雪地圖或任務日誌上做的超級追蹤變更」（`TrackerSuperTrack.lua:28`）；當天巨集截圖裡，在日誌選了 692 之後超級追蹤也是 692。兩者都還不是「點了會換」的直接證明，所以列進驗收第 6 條；不成立時再改掛事後通知 | 0.7 |
+| D12 | **分支策略改用 rebase**：fork 的 `master` 保持跟上游一模一樣；上游有新版時，`master` 快轉到上游，再把 `polestar-nav` rebase 到新的 `master` 上，推送時用 `--force-with-lease` | 學長 2026-11-28 回 Q3。rebase 讓這個功能永遠是疊在上游最新版上的幾個 commit，看 `git log master..polestar-nav` 就知道我們改了什麼 | 0.85 |
 
 ## 待確認
 
 | # | 問題 | 我的建議 |
 |---|---|---|
-| Q1 | 追蹤列上「點任務」要用哪個動作觸發導航？截圖裡每個任務左邊有焦點按鈕（`…` 進行中、`?` 可交），標題本身左鍵目前是開任務日誌 | **點焦點按鈕＝導航（D3 已經涵蓋），另外把標題左鍵也改成「焦點＋導航」**，原本的「開任務日誌」改到 Alt＋左鍵；右鍵選單裡的「Show in Quest Log」照樣能開。理由是你說「點任務就顯示導引」，標題是最大、最順手的點擊目標。這些按鍵在 Questie 的追蹤列設定裡都能自己改回來 |
-| Q2 | 任務日誌（截圖二，世界地圖右邊那排）要怎麼接？Questie 沒有掛那個清單，最省事的是開 `trackerFollowSuperTracking`，讓「遊戲換追蹤任務」帶動 Questie 焦點，再帶動導航。但我**還沒確認**在永恆的任務日誌點一個任務，會不會換掉遊戲的追蹤任務 | **先請你實測一次**：在任務日誌點一個「不是目前追蹤中」的任務，然後打 `/dump C_SuperTrack.GetSuperTrackedQuestID()`，看印出的任務 ID 有沒有跟著換。會換的話，只要把那個選項預設打開，不用新程式；不會換的話，改成掛 `C_QuestLog.SetSelectedQuest` 的事後通知（`hooksecurefunc`），這條有汙染暴雪地圖程式碼的風險，要用 Questie 的 `TaintWatch` 盯著 |
-| Q3 | fork 版裝進遊戲之後，Questie 就不能再直接抓官方 release 更新，否則會把這個功能蓋掉 | **之後你喊「更新插件」時，Questie 改成由我照 D9 合併上游、跑測試、從 fork 打包安裝**，其他插件照舊抓官方版。代價是 Questie 每次更新多花幾分鐘合併；上游改到同一段程式（`FocusQuest`、`UpdateQuest`）時，可能要我手動解衝突 |
+| Q1 | 追蹤列上「點任務」要用哪個動作觸發導航？截圖裡每個任務左邊有焦點按鈕（`…` 進行中、`?` 可交），標題本身左鍵目前是開任務日誌 | 已答，見 D10 |
+| Q2 | 任務日誌（截圖二，世界地圖右邊那排）要怎麼接？Questie 沒有掛那個清單，最省事的是開 `trackerFollowSuperTracking`，讓「遊戲換追蹤任務」帶動 Questie 焦點，再帶動導航。但我**還沒確認**在永恆的任務日誌點一個任務，會不會換掉遊戲的追蹤任務 | 已答，見 D11（依查到的資料先開選項；實機驗證方法留在驗收第 6 條） |
+| Q3 | fork 版裝進遊戲之後，Questie 就不能再直接抓官方 release 更新，否則會把這個功能蓋掉 | 已答，見 D12（學長知道，改用 rebase） |
 
 ## 不做
 
@@ -71,7 +74,7 @@ Questie 這邊正好反過來：任務在哪裡、哪個目標最近，它都知
 3. 箭頭指的點和 Questie 地圖上那個目標的圖示重疊，差距在十碼以內（驗 D7 的座標推論）。拿一個永恆重做過地圖的區域再驗一次。
 4. 撿到第一個任務物品後，箭頭自動換到下一個最近的目標；任務完成後改指交任務的 NPC。
 5. Polestar 隱藏時點焦點：聊天框出現一次提醒，告訴你蹤跡為什麼看不到、怎麼開回來；停用 Polestar 時點焦點：聊天框說 Polestar 沒載入，Questie 其他功能照常。
-6. 任務日誌：照 Q2 的結論，點日誌裡的任務也會開始導航。
+6. 任務日誌：點日誌裡一個不是目前追蹤中的任務，Polestar 的箭頭換過去（驗 D11）。沒換的話，先打 `/dump C_SuperTrack.GetSuperTrackedQuestID()` 看遊戲的超級追蹤有沒有跟著換：沒換代表 D11 的推論不成立，要改掛 `C_QuestLog.SetSelectedQuest` 的事後通知；有換但箭頭沒動，代表是 Questie 這邊的問題。
 7. `busted -p ".test.lua" .` 全綠、`luacheck` 沒有新警告；新模組的測試要包含「Polestar 不存在」「`SetTarget` 丟錯誤」「目標已被別人換掉時不清除」三種情況。
 8. 開一場正常的練功（接任務、做目標、交任務），BugSack 裡沒有新的 Questie 錯誤，也沒有新的「動作被擋」（ADDON_ACTION_BLOCKED）。
 

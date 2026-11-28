@@ -243,6 +243,8 @@ _OnClickQuest = function(self, button)
 
     if TrackerShortcuts.IsLinkClick(button) then
         ChatEdit_InsertLink(TrackerData.GetQuestLink(self.Quest))
+    elseif TrackerShortcuts.Matches("trackerbindFocusQuest", button) then
+        QuestFocusButton.Toggle(self.Quest.Id, self.Quest.enrichment)
     -- Without TomTom its shortcut is hidden in the options and does nothing, so it must not take the click from another shortcut.
     elseif TrackerUtils.IsTomTomAvailable() and TrackerShortcuts.Matches("trackerbindSetTomTom", button) then
         TrackerUtils.SetQuestTomTomTarget(self.Quest.Id, self.Quest.enrichment)
