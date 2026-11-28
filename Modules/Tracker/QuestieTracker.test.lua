@@ -1,4 +1,6 @@
 dofile("setupTests.lua")
+-- Fork: TrackerUtils and QuestieQuest call it (docs/fork-adr/0001-polestar-navigation.md)
+dofile("Modules/Tracker/TrackerPolestarNav.lua")
 dofile("Modules/Quest/ActiveQuests.lua")
 ---@type ActiveQuests
 local ActiveQuests = QuestieLoader:ImportModule("ActiveQuests")

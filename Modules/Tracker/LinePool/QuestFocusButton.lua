@@ -57,25 +57,28 @@ local function _IsFocused(questId)
     return Questie.db.char.TrackerFocus == questId or _IsSuperTracked(questId)
 end
 
-local function _OnClick(self)
-    if Questie.db.char.TrackerFocus == self.questId then
+---Focuses the quest, or removes its focus when it has it. The focus button's click, and the tracker's Focus Quest shortcut.
+---@param questId QuestId
+---@param expectedQuest Quest? Original quest captured by the initiating row.
+function QuestFocusButton.Toggle(questId, expectedQuest)
+    if Questie.db.char.TrackerFocus == questId then
         TrackerUtils:UnFocus()
         MapIconVisibility.ToggleQuestNotes(true)
-    elseif _IsSuperTracked(self.questId) then
+    elseif _IsSuperTracked(questId) then
         buttonSuperTrackedQuestId = nil
         QuestieCompat.ClearSuperTrackedQuest()
-    elseif TrackerUtils:FocusQuest(self.questId, self.expectedQuest) then
+    elseif TrackerUtils:FocusQuest(questId, expectedQuest) then
         MapIconVisibility.ToggleQuestNotes(false)
         if WorldMapFrame and WorldMapFrame:IsShown() then
-            TrackerUtils.ShowQuestOnMap(self.questId, self.expectedQuest)
+            TrackerUtils.ShowQuestOnMap(questId, expectedQuest)
         end
     else
         -- Questie can not focus the quest, e.g. it is missing from the database; Blizzard super tracking still can.
-        buttonSuperTrackedQuestId = self.questId
-        QuestieCompat.SetSuperTrackedQuestID(self.questId)
+        buttonSuperTrackedQuestId = questId
+        QuestieCompat.SetSuperTrackedQuestID(questId)
         if WorldMapFrame and WorldMapFrame:IsShown() then
             -- Without Questie's map data, Blizzard's map of the quest is the best target. There are no Questie icons to flash.
-            local uiMapId = QuestieCompat.GetQuestUiMapID(self.questId)
+            local uiMapId = QuestieCompat.GetQuestUiMapID(questId)
             if uiMapId then
                 QuestieCompat.OpenWorldMap(uiMapId)
             end
@@ -84,6 +87,10 @@ local function _OnClick(self)
     QuestieCombatQueue:Queue(function()
         QuestieTracker:Update()
     end)
+end
+
+local function _OnClick(self)
+    QuestFocusButton.Toggle(self.questId, self.expectedQuest)
 end
 
 local function _OnEnter()
