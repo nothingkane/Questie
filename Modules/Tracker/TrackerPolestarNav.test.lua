@@ -1,4 +1,5 @@
 dofile("setupTests.lua")
+dofile("Localization/l10n.lua")
 
 -- Fork feature: docs/fork-adr/0001-polestar-navigation.md
 describe("TrackerPolestarNav", function()
