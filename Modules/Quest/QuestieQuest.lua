@@ -57,6 +57,8 @@ local DistanceUtils = QuestieLoader:ImportModule("DistanceUtils")
 local ThreadLib = QuestieLoader:ImportModule("ThreadLib")
 ---@type CommsVisibility
 local CommsVisibility = QuestieLoader:ImportModule("CommsVisibility")
+---@type TrackerPolestarNav
+local TrackerPolestarNav = QuestieLoader:ImportModule("TrackerPolestarNav")
 
 --We should really try and squeeze out all the performance we can, especially in this.
 local tostring = tostring;
@@ -576,6 +578,8 @@ function QuestieQuest:UpdateQuest(questId)
                 end
             end
         end
+        -- Fork: Polestar's arrow moves on to the next nearest objective, or to the finisher once complete.
+        TrackerPolestarNav.OnQuestUpdated(questId)
     end
 end
 

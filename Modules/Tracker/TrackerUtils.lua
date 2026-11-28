@@ -55,6 +55,8 @@ local QuestieLib = QuestieLoader:ImportModule("QuestieLib")
 local l10n = QuestieLoader:ImportModule("l10n")
 ---@type QuestieWaypoints
 local QuestieWaypoints = QuestieLoader:ImportModule("QuestieWaypoints")
+---@type TrackerPolestarNav
+local TrackerPolestarNav = QuestieLoader:ImportModule("TrackerPolestarNav")
 
 
 local IsAddOnLoaded = QuestieCompat.IsAddOnLoaded
@@ -623,6 +625,7 @@ function TrackerUtils:UnFocus()
     local focus = Questie.db.char.TrackerFocus
     Questie.db.char.TrackerFocus = nil
     _ClearSuperTrackedQuest(focus)
+    TrackerPolestarNav.Clear()
 end
 
 ---@param questId number Quest ID number
@@ -653,6 +656,7 @@ function TrackerUtils:FocusQuest(questId, expectedQuest)
             end
         end
     end
+    TrackerPolestarNav.NavigateQuest(questId, expectedQuest)
     return true
 end
 

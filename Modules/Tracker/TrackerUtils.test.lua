@@ -1,4 +1,6 @@
 dofile("setupTests.lua")
+-- Fork: TrackerUtils and QuestieQuest call it (docs/fork-adr/0001-polestar-navigation.md)
+dofile("Modules/Tracker/TrackerPolestarNav.lua")
 dofile("Modules/Quest/ActiveQuests.lua")
 ---@type ActiveQuests
 local ActiveQuests = QuestieLoader:ImportModule("ActiveQuests")
@@ -1363,6 +1365,52 @@ describe("TrackerUtils", function()
             assert.is_true(TrackerUtils:FocusQuest(54))
             assert.are.equal(54, Questie.db.char.TrackerFocus)
             assert.is_nil(original.FadeIcons)
+        end)
+    end)
+
+    -- Fork: the focus is what Polestar navigates (docs/fork-adr/0001-polestar-navigation.md).
+    describe("Polestar navigation follows the focus", function()
+        local TrackerPolestarNav
+
+        before_each(function()
+            TrackerPolestarNav = QuestieLoader:ImportModule("TrackerPolestarNav")
+            stub(TrackerPolestarNav, "NavigateQuest")
+            stub(TrackerPolestarNav, "Clear")
+        end)
+
+        after_each(function()
+            TrackerPolestarNav.NavigateQuest:revert()
+            TrackerPolestarNav.Clear:revert()
+        end)
+
+        it("navigates the quest once it is focused", function()
+            local original = {Id = 54, Objectives = {}, Finisher = {NPC = {240}}}
+            ActiveQuests.Add(54, original)
+            QuestieLoader:ImportModule("QuestieDB").GetQuest = function() return original end
+            trackerQuests[54] = {
+                Id = 54, enrichment = original, Finisher = original.Finisher,
+                Objectives = {}, IsComplete = function() return 1 end,
+            }
+
+            assert.is_true(TrackerUtils:FocusQuest(54, original))
+
+            assert.stub(TrackerPolestarNav.NavigateQuest).was.called_with(54, original)
+        end)
+
+        it("does not navigate a quest it could not focus", function()
+            trackerQuests[91741] = {Id = 91741, Objectives = {}, SpecialObjectives = {}}
+
+            assert.is_false(TrackerUtils:FocusQuest(91741))
+
+            assert.stub(TrackerPolestarNav.NavigateQuest).was.not_called()
+        end)
+
+        it("stops navigating when the focus is removed", function()
+            Questie.db.char.TrackerFocus = 54
+
+            TrackerUtils:UnFocus()
+
+            assert.stub(TrackerPolestarNav.Clear).was.called(1)
         end)
     end)
 

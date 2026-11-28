@@ -1758,6 +1758,22 @@ local trackerOptionsLocales = {
         ["zhCN"] = "追踪器标题",
         ["zhTW"] = "任務清單標題列",
     },
+    -- Fork: Polestar navigation (docs/fork-adr/0001-polestar-navigation.md) --
+    ["This shortcut focuses the clicked Quest, as its focus button does, or removes the focus if it has it. With Polestar Navigation on, Polestar's arrow then leads to the Quest."] = {
+        ["enUS"] = true,
+        ["zhCN"] = "此快捷键会关注点击的任务（与关注按钮相同），已关注时则取消关注。开启 Polestar 导航时，Polestar 的箭头会带你前往该任务。",
+        ["zhTW"] = "此快捷鍵會關注點擊的任務（與關注按鈕相同），已關注時則取消關注。開啟 Polestar 導航時，Polestar 的箭頭會帶你前往該任務。",
+    },
+    ["Polestar Navigation"] = {
+        ["enUS"] = true,
+        ["zhCN"] = "Polestar 导航",
+        ["zhTW"] = "Polestar 導航",
+    },
+    ["If checked, focusing a Quest points Polestar's arrow at its nearest Objective, or at the NPC to turn it in once it is complete, with Polestar's route and its trail on the maps.\n\nNOTE: Needs the Polestar addon. While Polestar is hidden its trail is hidden too: show Polestar and close only its guide window."] = {
+        ["enUS"] = true,
+        ["zhCN"] = "勾选后，关注任务时 Polestar 的箭头会指向最近的任务目标，任务完成后则指向交任务的 NPC，并在地图上画出 Polestar 的路线与踪迹。\n\n注意：需要安装 Polestar 插件。隐藏 Polestar 时踪迹也会一起隐藏：请显示 Polestar，只关闭它的指南窗口。",
+        ["zhTW"] = "勾選後，關注任務時 Polestar 的箭頭會指向最近的任務目標，任務完成後則指向交任務的 NPC，並在地圖上畫出 Polestar 的路線與蹤跡。\n\n注意：需要安裝 Polestar 插件。隱藏 Polestar 時蹤跡也會一起隱藏：請顯示 Polestar，只關閉它的指南視窗。",
+    },
 }
 
 for k, v in pairs(trackerOptionsLocales) do

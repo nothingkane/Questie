@@ -424,6 +424,22 @@ local trackerUILocales = {
         ["zhCN"] = "计时结束！",
         ["zhTW"] = "計時結束！",
     },
+    -- Fork: Polestar navigation (docs/fork-adr/0001-polestar-navigation.md) --
+    ["Polestar is not loaded, so Questie can't navigate the focused quest with it."] = {
+        ["enUS"] = true,
+        ["zhCN"] = "Polestar 没有载入，Questie 无法用它导航关注的任务。",
+        ["zhTW"] = "Polestar 沒有載入，Questie 無法用它導航關注的任務。",
+    },
+    ["Polestar could not set its arrow: %s"] = {
+        ["enUS"] = true,
+        ["zhCN"] = "Polestar 无法设定箭头：%s",
+        ["zhTW"] = "Polestar 無法設定箭頭：%s",
+    },
+    ["Polestar is hidden, so its route on the maps is hidden too. Show Polestar and close only its guide window to keep the arrow and the route."] = {
+        ["enUS"] = true,
+        ["zhCN"] = "Polestar 目前是隐藏的，所以地图上的路线也会隐藏。请显示 Polestar，只关闭它的指南窗口，箭头和路线就都会保留。",
+        ["zhTW"] = "Polestar 目前是隱藏的，所以地圖上的路線也會隱藏。請顯示 Polestar，只關閉它的指南視窗，箭頭和路線就都會保留。",
+    },
 }
 
 for k, v in pairs(trackerUILocales) do

@@ -16,6 +16,8 @@ local TrackerLinePool = QuestieLoader:ImportModule("TrackerLinePool")
 local TrackerUtils = QuestieLoader:ImportModule("TrackerUtils")
 ---@type TrackerShortcuts
 local TrackerShortcuts = QuestieLoader:ImportModule("TrackerShortcuts")
+---@type TrackerPolestarNav
+local TrackerPolestarNav = QuestieLoader:ImportModule("TrackerPolestarNav")
 ---@type Expansions
 local Expansions = QuestieLoader:ImportModule("Expansions")
 ---@type CommsVisibility
@@ -210,13 +212,26 @@ function QuestieOptionsEngine.tabs.tracker:Initialize()
                         title = "Shortcuts",
                         enabled = function() return Questie.db.profile.trackerEnabled end,
                         items = {
+                            focusQuest = {
+                                type = "dropdown",
+                                order = 4.5,
+                                title = "Focus Quest",
+                                tooltip = "This shortcut focuses the clicked Quest, as its focus button does, or removes the focus if it has it. With Polestar Navigation on, Polestar's arrow then leads to the Quest.",
+                                width = "third",
+                                newline = true,
+                                options = _GetShortcuts,
+                                enabled = function() return Questie.db.profile.trackerEnabled end,
+                                get = function() return Questie.db.profile.trackerbindFocusQuest end,
+                                set = function(key)
+                                    TrackerShortcuts.Set("trackerbindFocusQuest", key)
+                                end,
+                            },
                             openQuestLog = {
                                 type = "dropdown",
                                 order = 5,
                                 title = Expansions.Current >= Expansions.Wotlk and "Show Quest / Achievement" or "Show in Quest Log",
                                 tooltip = Expansions.Current >= Expansions.Wotlk and "This shortcut will open the Quest Log with the clicked Quest selected or open Achievements with the clicked Achievement selected." or "This shortcut will open the Quest Log with the clicked Quest selected.",
                                 width = "third",
-                                newline = true,
                                 options = _GetShortcuts,
                                 enabled = function() return Questie.db.profile.trackerEnabled end,
                                 get = function() return Questie.db.profile.trackerbindOpenQuestLog end,
@@ -265,6 +280,27 @@ function QuestieOptionsEngine.tabs.tracker:Initialize()
                                 get = function() return Questie.db.profile.trackerbindSetTomTom end,
                                 set = function(key)
                                     TrackerShortcuts.Set("trackerbindSetTomTom", key)
+                                end,
+                            },
+                            polestarNavigation = {
+                                type = "checkbox",
+                                order = 6.7,
+                                title = "Polestar Navigation",
+                                tooltip = "If checked, focusing a Quest points Polestar's arrow at its nearest Objective, or at the NPC to turn it in once it is complete, with Polestar's route and its trail on the maps.\n\nNOTE: Needs the Polestar addon. While Polestar is hidden its trail is hidden too: show Polestar and close only its guide window.",
+                                width = "full",
+                                newline = true,
+                                enabled = function() return Questie.db.profile.trackerEnabled end,
+                                get = function() return Questie.db.profile.trackerPolestarNavigation end,
+                                set = function(_, value)
+                                    Questie.db.profile.trackerPolestarNavigation = value
+                                    if value then
+                                        local focus = Questie.db.char.TrackerFocus
+                                        if focus then
+                                            TrackerPolestarNav.NavigateQuest(focus)
+                                        end
+                                    else
+                                        TrackerPolestarNav.Clear()
+                                    end
                                 end,
                             },
                         },
