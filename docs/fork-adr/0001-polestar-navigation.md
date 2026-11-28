@@ -1,6 +1,6 @@
 # QST-ADR-001 Questie 點任務就用 Polestar 導航：Questie 決定去哪、Polestar 負責帶路
 
-> 狀態：已拍板、已實作（2026-11-28 學長「直接做xD」）。基底是正式版 12.15.0；本機 luacheck 0 警告、busted 4071 通過 0 失敗（1 個待定要 QuestieDB 原始碼才能跑，跟本功能無關）；已裝進家機遊戲。**實機還沒測**，驗收 1～6、8 等學長進遊戲
+> 狀態：已拍板、已實作（2026-11-28 學長「直接做xD」）。基底是正式版 12.15.0；本機 luacheck 0 警告、busted 4071 通過 0 失敗（1 個待定要 QuestieDB 原始碼才能跑，跟本功能無關）；已裝進家機遊戲。11/28 16:15 學長第一輪實機：驗收 1 的箭頭與小地圖蹤跡通過（點荒蕪之地的任務，箭頭換目標、Polestar 排出兩段旅程），世界地圖上的蹤跡還沒看；確認 Polestar 隱藏時蹤跡會一起收掉（Polestar 的 `Maps/RouteLines.lua` 隱藏就不畫），要只關指南視窗用 `/run Polestar.Set("ui.shown", false)` 或小地圖按鈕右鍵選單的「指南視窗」，學長實測可用。驗收 2～6、8 還沒測
 > 本機測試環境：Lua 5.1.5 與 luacheck 在 `C:\Users\CavilLevin\tools\lua51`，busted 用 `bash C:/Users/CavilLevin/tools/lua51/busted.sh -p ".test.lua" .`（C 模組用 pip 的 ziglang 編譯，2026-11-28 建）
 > 日期：2026-11-28
 > 起因：學長 2026-11-28 10:04「妳把這個專案 fork 下來，然後寫ADR 怎麼把剛剛 polestar 的蹤跡、任務箭頭導引加到 Questie 裡面，然後點截圖或是任務書裡面的任務時，就顯示導引」。截圖是 Questie 的任務追蹤列，以及永恆的世界地圖任務日誌。
