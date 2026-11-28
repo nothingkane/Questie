@@ -1,0 +1,83 @@
+# QST-ADR-001 Questie 點任務就用 Polestar 導航：Questie 決定去哪、Polestar 負責帶路
+
+> 狀態：提案（等學長回待確認 Q1～Q3 再動工）
+> 日期：2026-11-28
+> 起因：學長 2026-11-28 10:04「妳把這個專案 fork 下來，然後寫ADR 怎麼把剛剛 polestar 的蹤跡、任務箭頭導引加到 Questie 裡面，然後點截圖或是任務書裡面的任務時，就顯示導引」。截圖是 Questie 的任務追蹤列，以及永恆的世界地圖任務日誌。
+> 位置：fork `nothingkane/Questie`，分支 `polestar-nav`。ADR 放在 `docs/fork-adr/`，不放上游的 `docs/adr/`，免得之後合併上游時編號撞號（上游已經用到 0003）。
+
+## 背景
+
+當天早上先查過 Polestar（永恆的練功導引插件）：它的導航引擎可以接受「手動目標」，給它一個點，它就畫箭頭、算步行路線、把飛行點和船排進去，世界地圖跟小地圖上也會畫出蹤跡。缺點是要從它自己的查詢視窗搜任務名稱、按「指引我」才會動，學長覺得太麻煩，後來用巨集代替。
+
+Questie 這邊正好反過來：任務在哪裡、哪個目標最近，它都知道，追蹤列和任務日誌也都是學長每天在點的地方，但它沒有箭頭，也不畫路線。唯一的導航功能是 Ctrl＋左鍵把目標丟給 TomTom，可是學長沒裝 TomTom。
+
+所以這份 ADR 要決定的是：怎麼讓「在 Questie 點任務」直接變成「Polestar 開始帶路」。
+
+## 查證到的事實
+
+| 事實 | 出處 |
+|---|---|
+| Polestar 的導航程式（`Polestar/Nav` 加 `Polestar_Nav/Routing`）約 3 萬行 Lua；步行路網資料 `Polestar_Nav_EK` 29MB、`Polestar_Nav_Kalimdor` 38MB | 家機 `E:\World of Warcraft\_forever_\Interface\AddOns`，`wc -l`、`du -sh` |
+| Polestar 的全域變數 `Polestar` 就是它的內部命名空間，`Polestar.Nav.SetTarget(map, x, y, label, f, stop, z)` 可以從外面呼叫：`map` 是 uiMapID，`x`、`y` 是 0～100 的百分比，`f` 不給代表遊戲目前的地圖座標框架 | `Polestar/Core/Init.lua:11`（`Polestar = ns`）、`Polestar/Nav/Nav.lua:368`、`Polestar/Core/Compat.lua:1232` |
+| `Nav.SetTarget` **不在** Polestar 正式公開的 API 裡；`Polestar.API` 第 1 版只有 `ReplaceSteps` 一個函式，文件說只有列在裡面的才保證改版不變 | `Polestar/Core/API.lua:1-20` |
+| Polestar 自己的組隊面板、限時任務、服務 NPC 地圖點都是呼叫同一個 `Nav.SetTarget`，所以它確實是設定導航目標的正規入口，不是偶然能用的內部函式 | `Polestar/Quests/Party.lua:2100`、`Quests/Timed.lua:394`、`Maps/Services.lua:139` |
+| 用 `Nav.SetTarget` 設的目標，在 Polestar 正在跑的指南換步驟或換指南時會被清掉 | `Polestar/Nav/Nav.lua:1059-1069`（`stepMoved`） |
+| 「隱藏 Polestar」會把世界地圖、小地圖上的蹤跡全部收掉，只有箭頭能透過「隱藏時保留箭頭」留下；只關指南視窗（`ui.shown`）則箭頭和蹤跡都留著 | `Polestar/Nav/MapCanvas.lua:161`、`Maps/RouteLines.lua:226`、`Core/Init.lua:1251-1266`；當天學長實機回報「地圖的蹤跡沒顯示」時，他的角色存檔是 `hidden = true` |
+| `Nav.ClearTarget()` 會清掉手動目標；`Nav.GetTarget()` 回傳現在的目標表，手動目標的 `kind` 是 `"manual"` | `Polestar/Nav/Nav.lua:372-384, 429-443` |
+| Questie 已經有「找這個任務最近的點」：沒完成就找還沒做完的目標裡最近的出生點，完成了就找交任務的 NPC | `Modules/Libs/DistanceUtils.lua:114-148`（`GetNearestSpawnForQuest`） |
+| Questie 的 TomTom 導航 `TrackerUtils.SetQuestTomTomTarget(questId)` 就是「資格判斷 → 找最近點 → 換成 uiMapID 丟出去」三步，資格判斷用 `TrackerMapEligibility` 的 `canNavigateQuest` | `Modules/Tracker/TrackerUtils.lua:146-178` |
+| Questie 有「焦點任務」：`TrackerUtils:FocusQuest(questId)` 會把其他任務的圖示淡掉，並設成遊戲的超級追蹤（super tracking）；四個地方會呼叫它：追蹤列左邊的焦點按鈕（截圖裡的 `…`、`?` 圖示）、右鍵選單、`QuestieTracker`、跟隨遊戲追蹤 | `Modules/Tracker/TrackerUtils.lua:631-657`；呼叫端 `LinePool/QuestFocusButton.lua:67`、`LinePool/TrackerMenu.lua:362`、`QuestieTracker.lua:217`、`TrackerSuperTrack.lua:41` |
+| Questie 已經在聽 `SUPER_TRACKING_CHANGED`：開了 `trackerFollowSuperTracking`，玩家在暴雪地圖或任務日誌換了追蹤任務，Questie 就跟著把它設成焦點。這個選項預設是關的 | `Modules/Tracker/TrackerSuperTrack.lua:28-57`、`Modules/EventHandler/EventHandler.lua:212`、`Modules/Options/QuestieOptionsDefaults.lua:111` |
+| 追蹤列任務標題的點擊預設值：左鍵開任務日誌、Ctrl＋左鍵設 TomTom、Shift＋左鍵分享、取消追蹤沒綁；右鍵選單裡另有「Show in Quest Log」 | `Modules/Options/QuestieOptionsDefaults.lua:126-129`、`LinePool/TrackerLine.lua:231-260`、`LinePool/TrackerMenu.lua:306` |
+| Questie 沒有掛暴雪任務日誌（`QuestMapFrame`）的任何一列；它有一個 `TaintWatch` 模組專門記錄可能汙染暴雪程式碼的呼叫，註解寫明永恆會擋下帶著 Questie 汙染的暴雪程式碼 | `grep` `QuestMapFrame`／`QuestScrollFrame` 無 hook；`Modules/TaintWatch/TaintWatch.lua:9-11` |
+| 任務進度更新時都會走 `QuestieQuest:UpdateQuest(questId)`（完成時改畫交任務 NPC，否則畫目標） | `Modules/Quest/QuestieQuest.lua:449-470`，呼叫端 `QuestLifecycle.lua:205` 等四處 |
+| 當天的巨集實測：在任務日誌選了「遺失的卷軸碎片」後，`C_SuperTrack.GetSuperTrackedQuestID()` 和 `C_QuestLog.GetSelectedQuest()` 都回 692 | 學長 2026-11-28 09:52 截圖 |
+| 授權：Polestar 是 GPL-3.0-only；Questie 是混合的，`LICENSE.md` 有一段「All rights reserved」聲明，2026-10-21 之後的新貢獻才算 GPLv3。D1 的橋接不複製 Polestar 任何程式碼，只在執行時呼叫，所以不牽涉授權相容問題；移植就會牽涉 | `Polestar/README.txt`、`Questie/LICENSE.md:1-25` |
+
+## 決策
+
+| # | 決策 | 為什麼 | 信心 |
+|---|---|---|---|
+| D1 | **做成橋接，不移植**：Questie 算出要去的點，交給 `Polestar.Nav.SetTarget`；箭頭、路線、蹤跡、飛行點都用 Polestar 自己的。Questie 這邊只新增一個小模組 | 移植等於把 3 萬行導航程式加 67MB 路網資料搬進 Questie，還要跟著 Polestar 改版一直重搬。橋接只要幾十行，Polestar 更新後馬上吃得到新路線。代價是 Polestar 一定要裝著、而且不能隱藏（見 D6） | 0.9 |
+| D2 | **目標點沿用 Questie 的判斷**：資格用 `TrackerMapEligibility` 的 `canNavigateQuest`，點用 `DistanceUtils.GetNearestSpawnForQuest`，也就是 Ctrl＋左鍵設 TomTom 那一套，只把最後一步從 TomTom 換成 Polestar | 同一個任務，TomTom 導航跟 Polestar 導航會指到同一點，不會出現兩套判斷打架。另一條路是改呼叫 Polestar 的 `Lookup.Guide("quest", id)`，讓 Polestar 用它自己的資料生成整份指南；但那會一直開新分頁（上限 6 個）、還會把正在跑的練功指南擠到旁邊，而且跟 Questie 地圖上的圖示可能指到不同點 | 0.85 |
+| D3 | **導航跟著「焦點任務」走**：在 `TrackerUtils:FocusQuest` 成功之後設 Polestar 目標，在 `TrackerUtils:UnFocus` 時清掉。這樣追蹤列的焦點按鈕、右鍵選單的焦點、跟隨遊戲追蹤，四個入口一次全部接上 | `FocusQuest` 是所有「我現在要做這個任務」動作的唯一匯流點，掛這裡不用一個一個入口改。「焦點」本來就會把其他任務圖示淡掉，再加上導航，意思是一致的 | 0.85 |
+| D4 | **任務進度變了就重新指**：焦點任務走到 `QuestieQuest:UpdateQuest` 時，重算最近點；點真的換了才重設（例如三片卷軸撿到一片，換指下一片最近的；任務完成就改指交任務的 NPC）。任務交掉或放棄、焦點消失時清掉目標 | 不重新指的話，撿完第一個目標箭頭還停在原地，學長得自己再點一次。只有點變了才重設，是因為 `SetTarget` 會重算整條路線，每殺一隻怪都重算太浪費 | 0.8 |
+| D5 | **只清自己設的目標**：記住 `SetTarget` 回傳的目標表，清除前先比對 `Polestar.Nav.GetTarget()` 還是不是它，不是就不動 | 學長可能在 Polestar 裡自己指了別的地方，或正在跑 Polestar 的指南，Questie 不該把別人的箭頭拔掉 | 0.85 |
+| D6 | **Polestar 不在、被隱藏、或 API 改了的時候要講話**：每次呼叫前檢查 `Polestar.Nav.SetTarget` 存在，用 `pcall` 包起來；失敗時在聊天框印一次原因（沒裝、函式不見了），裝了 TomTom 就退回 TomTom。偵測到 Polestar 是隱藏狀態時也印一次提醒：「蹤跡要 Polestar 開著才看得到，可以只關指南視窗」 | `Nav.SetTarget` 不是公開 API（見事實表），Polestar 改版時可能改名或改參數。早上學長就遇過「按了沒反應」，原因是 Polestar 被隱藏，這種狀況要讓他一眼看懂，不能再安靜失敗 | 0.85 |
+| D7 | **座標直接用 Questie 的**：區域 ID 用 `ZoneDB:GetUiMapIdByAreaId` 換成 uiMapID，`x`、`y` 照原本 0～100 的值，`f` 不給（目前的地圖框架），`label` 用目標名稱或 NPC 名稱 | 推論：Questie 地圖上的圖示就是用同一組座標畫在遊戲目前的地圖上，Polestar 把 `f` 不給的座標也當成目前的地圖框架，所以兩邊應該對得上。這一點還沒實機確認，列進驗收第 3 條 | 0.75 |
+| D8 | **程式落點**：新增 `Modules/Tracker/TrackerPolestarNav.lua`（橋接本體）與同目錄的 `.test.lua`；改 `TrackerUtils.lua` 的 `FocusQuest`／`UnFocus` 各加一行、`QuestieQuest.lua` 的 `UpdateQuest` 加一行、`Questie_Forever.toc` 加檔、Questie 選項加一個開關「焦點任務用 Polestar 導航」，預設開 | 照 Questie 自己的慣例：一個模組一個檔、測試放旁邊、用 `QuestieLoader` 匯入（`AGENTS.md`「Code Style」）。改動集中在少數幾行，之後合併上游時衝突最少 | 0.8 |
+| D9 | **分支策略**：fork 的 `master` 保持跟上游一模一樣，這個功能一直放在 `polestar-nav` 分支；上游有新版時，把上游合進 `master`，再把 `master` 合進 `polestar-nav` | Questie 11 月平均 1.3 天發一版（11/2～11/25 共 19 版），功能跟上游混在 `master` 會很難看出哪些是我們改的 | 0.85 |
+
+## 待確認
+
+| # | 問題 | 我的建議 |
+|---|---|---|
+| Q1 | 追蹤列上「點任務」要用哪個動作觸發導航？截圖裡每個任務左邊有焦點按鈕（`…` 進行中、`?` 可交），標題本身左鍵目前是開任務日誌 | **點焦點按鈕＝導航（D3 已經涵蓋），另外把標題左鍵也改成「焦點＋導航」**，原本的「開任務日誌」改到 Alt＋左鍵；右鍵選單裡的「Show in Quest Log」照樣能開。理由是你說「點任務就顯示導引」，標題是最大、最順手的點擊目標。這些按鍵在 Questie 的追蹤列設定裡都能自己改回來 |
+| Q2 | 任務日誌（截圖二，世界地圖右邊那排）要怎麼接？Questie 沒有掛那個清單，最省事的是開 `trackerFollowSuperTracking`，讓「遊戲換追蹤任務」帶動 Questie 焦點，再帶動導航。但我**還沒確認**在永恆的任務日誌點一個任務，會不會換掉遊戲的追蹤任務 | **先請你實測一次**：在任務日誌點一個「不是目前追蹤中」的任務，然後打 `/dump C_SuperTrack.GetSuperTrackedQuestID()`，看印出的任務 ID 有沒有跟著換。會換的話，只要把那個選項預設打開，不用新程式；不會換的話，改成掛 `C_QuestLog.SetSelectedQuest` 的事後通知（`hooksecurefunc`），這條有汙染暴雪地圖程式碼的風險，要用 Questie 的 `TaintWatch` 盯著 |
+| Q3 | fork 版裝進遊戲之後，Questie 就不能再直接抓官方 release 更新，否則會把這個功能蓋掉 | **之後你喊「更新插件」時，Questie 改成由我照 D9 合併上游、跑測試、從 fork 打包安裝**，其他插件照舊抓官方版。代價是 Questie 每次更新多花幾分鐘合併；上游改到同一段程式（`FocusQuest`、`UpdateQuest`）時，可能要我手動解衝突 |
+
+## 不做
+
+- **移植 Polestar 的導航程式進 Questie**：3 萬行程式加 67MB 資料，還得跟著 Polestar 改版一直重搬，見 D1。
+- **用 Questie 自己的折線渲染器畫一條直線蹤跡**：Questie 有一套畫 NPC 巡邏路線的渲染器（`Modules/Map/Waypoints/`，`docs/waypoints.md`），技術上可以畫，但只能畫直線，會穿山越嶺。Polestar 的蹤跡是沿著路走的，比直線有用得多。
+- **讓 Questie 在 Polestar 被隱藏時自己補畫蹤跡**：等於做第二套導航，跟上一條同一個問題。改成 D6 的提醒，請學長用「只關指南視窗」的方式用 Polestar。
+- **改 Polestar 的程式碼**：Polestar 也是幾天就更新一次，改了會被蓋掉。這份 ADR 只動 Questie 的 fork。
+- **送 PR（合併請求）回上游 Questie**：上游不會想依賴一個非公開的 Polestar 函式。真的要送，得先請 Polestar 作者把設目標的函式放進 `Polestar.API`，這是另一件事。
+
+## 驗收
+
+1. 追蹤列點焦點按鈕（照 Q1 的結論，也包括點標題）：Polestar 的箭頭出現並指向那個任務最近的目標，世界地圖和小地圖上都畫出蹤跡。
+2. 再點一次焦點按鈕取消焦點：箭頭和蹤跡消失；如果 Polestar 原本在跑指南，箭頭回到指南的目標。
+3. 箭頭指的點和 Questie 地圖上那個目標的圖示重疊，差距在十碼以內（驗 D7 的座標推論）。拿一個永恆重做過地圖的區域再驗一次。
+4. 撿到第一個任務物品後，箭頭自動換到下一個最近的目標；任務完成後改指交任務的 NPC。
+5. Polestar 隱藏時點焦點：聊天框出現一次提醒，告訴你蹤跡為什麼看不到、怎麼開回來；停用 Polestar 時點焦點：聊天框說 Polestar 沒載入，Questie 其他功能照常。
+6. 任務日誌：照 Q2 的結論，點日誌裡的任務也會開始導航。
+7. `busted -p ".test.lua" .` 全綠、`luacheck` 沒有新警告；新模組的測試要包含「Polestar 不存在」「`SetTarget` 丟錯誤」「目標已被別人換掉時不清除」三種情況。
+8. 開一場正常的練功（接任務、做目標、交任務），BugSack 裡沒有新的 Questie 錯誤，也沒有新的「動作被擋」（ADDON_ACTION_BLOCKED）。
+
+## 相關
+
+- 當天的 Polestar 調查與巨集：`.ai_memory/surveys/wow-forever-addons-2026-11.md`
+- Questie 上游：`https://github.com/Questie/Questie`；fork：`https://github.com/nothingkane/Questie`
+- Polestar 原始碼：`https://github.com/fitzforge/polestar`
+- Questie 既有 ADR：`docs/adr/0001`～`0003`；Questie 永恆相容工作清單：`FOREVER_WORK_LEFT_TO_DO.md`
