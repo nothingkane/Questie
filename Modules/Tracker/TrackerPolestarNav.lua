@@ -43,7 +43,8 @@ end
 local function _GetNav()
     local polestar = _G.Polestar
     local nav = type(polestar) == "table" and polestar.Nav
-    if type(nav) == "table" and type(nav.SetTarget) == "function" then
+    -- Only presence is checked: a call that fails is caught by pcall where it is made.
+    if type(nav) == "table" and nav.SetTarget then
         return nav
     end
     return nil
@@ -62,7 +63,7 @@ end
 ---@param nav table
 ---@return boolean
 local function _IsStillOurs(nav)
-    if (not current) or type(nav.GetTarget) ~= "function" then
+    if (not current) or (not nav.GetTarget) then
         return false
     end
     local ok, target = pcall(nav.GetTarget)
@@ -83,7 +84,7 @@ function TrackerPolestarNav.Clear()
     if nav and _IsStillOurs(nav) then
         -- ReleaseTarget hands the arrow back to a running Polestar guide; ClearTarget is the older call.
         local release = nav.ReleaseTarget or nav.ClearTarget
-        if type(release) == "function" then
+        if release then
             pcall(release)
         end
     end
