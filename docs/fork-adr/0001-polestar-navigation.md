@@ -20,7 +20,7 @@ Questie 這邊正好反過來：任務在哪裡、哪個目標最近，它都知
 |---|---|
 | Polestar 的導航程式（`Polestar/Nav` 加 `Polestar_Nav/Routing`）約 3 萬行 Lua；步行路網資料 `Polestar_Nav_EK` 29MB、`Polestar_Nav_Kalimdor` 38MB | 家機 `E:\World of Warcraft\_forever_\Interface\AddOns`，`wc -l`、`du -sh` |
 | Polestar 的全域變數 `Polestar` 就是它的內部命名空間，`Polestar.Nav.SetTarget(map, x, y, label, f, stop, z)` 可以從外面呼叫：`map` 是 uiMapID，`x`、`y` 是 0～100 的百分比，`f` 不給代表遊戲目前的地圖座標框架 | `Polestar/Core/Init.lua:11`（`Polestar = ns`）、`Polestar/Nav/Nav.lua:368`、`Polestar/Core/Compat.lua:1232` |
-| `Nav.SetTarget` **不在** Polestar 正式公開的 API 裡；`Polestar.API` 第 1 版只有 `ReplaceSteps` 一個函式，文件說只有列在裡面的才保證改版不變 | `Polestar/Core/API.lua:1-20` |
+| `Nav.SetTarget` **不在** Polestar 正式公開的 API 裡；`Polestar.API` 第 1 版只有 `ReplaceSteps` 一個函式，文件說只有列在裡面的才保證改版不變。（2026-12-03 補：寫這條時沒查到 Polestar 另有給其他插件用的導航介面 `Polestar.Nav.API`（`Navigate`／`Cancel`）；它的取消會把箭頭交回指南，守不住 D13，所以仍用 `Nav.SetTarget`，見 D14。`SetTarget` 不在保證不變的範圍內這個風險照舊） | `Polestar/Core/API.lua:1-20`、`Polestar/Nav/Journey.lua:399-413` |
 | Polestar 自己的組隊面板、限時任務、服務 NPC 地圖點都是呼叫同一個 `Nav.SetTarget`，所以它確實是設定導航目標的正規入口，不是偶然能用的內部函式 | `Polestar/Quests/Party.lua:2100`、`Quests/Timed.lua:394`、`Maps/Services.lua:139` |
 | 用 `Nav.SetTarget` 設的目標，在 Polestar 正在跑的指南換步驟或換指南時會被清掉 | `Polestar/Nav/Nav.lua:1059-1069`（`stepMoved`） |
 | 「隱藏 Polestar」會把世界地圖、小地圖上的蹤跡全部收掉，只有箭頭能透過「隱藏時保留箭頭」留下；只關指南視窗（`ui.shown`）則箭頭和蹤跡都留著 | `Polestar/Nav/MapCanvas.lua:161`、`Maps/RouteLines.lua:226`、`Core/Init.lua:1251-1266`；當天學長實機回報「地圖的蹤跡沒顯示」時，他的角色存檔是 `hidden = true` |
